@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DRONE LAB — Interceptor Engagement Simulator v0.5</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-primary: #ffffff;
+      --bg-secondary: #f5f5f3;
+      --bg-tertiary: #ececea;
+      --text-primary: #1a1a18;
+      --text-secondary: #73726c;
+      --border: rgba(0,0,0,0.12);
+      --danger-bg: #fcebeb; --danger-text: #a32d2d; --danger-border: #f09595;
+      --info-bg: #e6f1fb;   --info-text: #185fa5;   --info-border: #85b7eb;
+      --success-bg: #eaf3de; --success-text: #3b6d11; --success-border: #97c459;
+      --warning-bg: #faeeda; --warning-text: #854f0b; --warning-border: #ef9f27;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-primary: #1a1a18; --bg-secondary: #222220; --bg-tertiary: #2a2a28;
+        --text-primary: #e8e6de; --text-secondary: #9c9a92; --border: rgba(255,255,255,0.12);
+        --danger-bg: #2d1414; --danger-text: #f09595;
+        --info-bg: #0d1e30;   --info-text: #85b7eb;
+        --success-bg: #162010; --success-text: #97c459;
+        --warning-bg: #2a1e08; --warning-text: #ef9f27;
+      }
+    }
+    body { font-family: 'Courier New', monospace; background: var(--bg-tertiary); color: var(--text-primary); }
+    #app { max-width: 1200px; margin: 0 auto; background: var(--bg-primary); border: 0.5px solid var(--border); }
+
+    /* ── Header ── */
+    .header { display:flex; align-items:center; justify-content:space-between; padding:8px 14px; border-bottom:0.5px solid var(--border); }
+    .header-left { display:flex; align-items:center; gap:8px; }
+    .header-brand { font-size:11px; font-weight:500; color:var(--text-secondary); letter-spacing:.08em; }
+    .header-title { font-size:11px; font-weight:500; color:var(--text-primary); }
+    .badge { font-size:9px; padding:1px 6px; border-radius:3px; }
+    #sim-status { font-size:10px; padding:2px 8px; border-radius:4px; background:var(--success-bg); color:var(--success-text); }
+
+    /* ── Tab bars ── */
+    .dual-select { display:grid; grid-template-columns:1fr 1fr; border-bottom:0.5px solid var(--border); }
+    .select-half { display:flex; align-items:center; gap:5px; padding:5px 10px; background:var(--bg-secondary); }
+    .select-half:first-child { border-right:0.5px solid var(--border); }
+    .select-label { font-size:9px; color:var(--text-secondary); white-space:nowrap; }
+    .tb { font-size:10px; padding:3px 8px; cursor:pointer; border:0.5px solid var(--border); background:transparent; color:var(--text-secondary); border-radius:4px; transition:all .15s; }
+    .tb.ar { background:var(--danger-bg); color:var(--danger-text); border-color:var(--danger-border); }
+    .tb.ab { background:var(--info-bg); color:var(--info-text); border-color:var(--info-border); }
+
+    /* ── Doctrine Banner ── */
+    #doctrine-banner { padding:5px 14px; border-bottom:0.5px solid var(--border); display:flex; align-items:center; gap:10px; background:rgba(59,139,212,0.06); }
+    #doctrine-icon { font-size:20px; }
+    #doctrine-title { font-size:10px; font-weight:500; color:var(--text-primary); }
+    #doctrine-desc { font-size:9px; color:var(--text-secondary); margin-top:1px; }
+    #phase-display { display:flex; gap:4px; align-items:center; margin-left:auto; flex-wrap:wrap; }
+    .phase-badge { display:inline-block; font-size:9px; padding:1px 6px; border-radius:3px; font-weight:500; background:var(--bg-secondary); color:var(--text-secondary); }
+    .ph-arrow { font-size:9px; color:var(--text-secondary); }
+
+    /* ── Spec Bars ── */
+    .spec-bars { display:grid; grid-template-columns:1fr 1fr; border-bottom:0.5px solid var(--border); }
+    .spec-bar { display:grid; grid-template-columns:repeat(5,1fr); }
+    .spec-bar.tgt { background:rgba(226,75,75,0.05); border-right:0.5px solid var(--border); }
+    .spec-bar.int { background:rgba(59,139,212,0.05); }
+    .spec-cell { padding:3px 6px; border-right:0.5px solid var(--border); }
+    .spec-cell:last-child { border-right:none; }
+    .spec-key { font-size:8px; color:var(--text-secondary); }
+    .spec-val { font-size:9px; font-weight:500; color:var(--text-primary); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+    /* ── Main layout ── */
+    .main-layout { display:grid; grid-template-columns:1fr 185px 185px; height:380px; }
+    #c3d { width:100%; height:380px; display:block; background:var(--bg-tertiary); }
+
+    /* ── Side panels ── */
+    .side-panel { border-left:0.5px solid var(--border); overflow-y:auto; }
+    .panel-inner { padding:6px 8px; }
+    .panel-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:5px; }
+    .panel-title { font-size:9px; font-weight:500; }
+    .panel-title.tgt { color:var(--danger-text); }
+    .panel-title.int { color:var(--info-text); }
+    .preset-btn { font-size:8px; padding:1px 5px; cursor:pointer; border-radius:3px; }
+    .preset-btn.tgt { background:var(--danger-bg); color:var(--danger-text); border:0.5px solid var(--danger-border); }
+    .preset-btn.int { background:var(--info-bg); color:var(--info-text); border:0.5px solid var(--info-border); }
+
+    /* ── Sliders ── */
+    .sl-row { display:flex; flex-direction:column; gap:1px; margin-bottom:4px; }
+    .sl-l { font-size:10px; color:var(--text-secondary); display:flex; justify-content:space-between; }
+    .sl-v { color:var(--text-primary); font-weight:500; }
+    .sl-hint { font-size:9px; color:var(--text-secondary); text-align:right; }
+    input[type="range"] { width:100%; accent-color:var(--info-text); }
+    select { font-size:9px; padding:2px 4px; width:100%; background:var(--bg-secondary); color:var(--text-primary); border:0.5px solid var(--border); border-radius:3px; margin-top:2px; margin-bottom:3px; }
+
+    /* ── Metrics ── */
+    .metrics { display:grid; grid-template-columns:repeat(8,1fr); border-top:0.5px solid var(--border); }
+    .mc { padding:5px 6px; border-right:0.5px solid var(--border); }
+    .mc:last-child { border-right:none; }
+    .ml { font-size:8px; color:var(--text-secondary); }
+    .mv { font-size:14px; font-weight:500; color:var(--text-primary); }
+    .mu { font-size:8px; color:var(--text-secondary); }
+
+    /* ── Button bar ── */
+    .btn-bar { display:flex; gap:5px; padding:6px 12px; border-top:0.5px solid var(--border); }
+    .btn-run { flex:1; padding:5px; font-size:11px; font-weight:500; cursor:pointer; background:var(--info-bg); color:var(--info-text); border:0.5px solid var(--info-border); border-radius:6px; }
+    .btn-sec { padding:5px 9px; font-size:10px; cursor:pointer; border-radius:5px; background:var(--bg-secondary); color:var(--text-primary); border:0.5px solid var(--border); }
+
+    /* ── Log ── */
+    #log-panel { padding:4px 12px; border-top:0.5px solid var(--border); height:64px; overflow-y:auto; font-size:10px; color:var(--text-secondary); font-family:'Courier New',monospace; }
+
+    .divider { border-top:0.5px solid var(--border); margin:5px 0; padding-top:5px; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- HEADER -->
+  <div class="header">
+    <div class="header-left">
+      <span class="header-brand">DRONE LAB</span>
+      <span style="color:var(--border)">|</span>
+      <span class="header-title">Interceptor Engagement Simulator v0.5</span>
+      <span class="badge" style="background:var(--success-bg);color:var(--success-text)">교전방식 물리모델</span>
+    </div>
+    <div id="sim-status">READY</div>
+  </div>
+
+  <!-- DUAL TAB SELECT -->
+  <div class="dual-select">
+    <div class="select-half">
+      <span class="select-label">🎯 TARGET:</span>
+      <button class="tb ar" id="tab-t136" onclick="selTgt('136')">Shahed-136</button>
+      <button class="tb" id="tab-t238" onclick="selTgt('238')">Shahed-238</button>
+    </div>
+    <div class="select-half">
+      <span class="select-label">🛡 INTERCEPTOR:</span>
+      <button class="tb ab" id="tab-isting" onclick="selInt('sting')">🇺🇦 Sting</button>
+      <button class="tb" id="tab-ip1sun" onclick="selInt('p1sun')">🇺🇦 P1-SUN</button>
+      <button class="tb" id="tab-icustom" onclick="selInt('custom')">Custom</button>
+    </div>
+  </div>
+
+  <!-- DOCTRINE BANNER -->
+  <div id="doctrine-banner">
+    <div id="doctrine-icon">🐝</div>
+    <div>
+      <div id="doctrine-title">Sting — 후방 추적 → Terminal 자폭 요격</div>
+      <div id="doctrine-desc">Shahed 후방 15° 이내 진입, 배기열·형상 FPV 추적 → 3m 근접 시 자폭 기폭</div>
+    </div>
+    <div id="phase-display">
+      <span id="ph1" class="phase-badge">① 탐지</span>
+      <span class="ph-arrow">→</span>
+      <span id="ph2" class="phase-badge">② 후방접근</span>
+      <span class="ph-arrow">→</span>
+      <span id="ph3" class="phase-badge">③ Terminal</span>
+      <span class="ph-arrow">→</span>
+      <span id="ph4" class="phase-badge">④ 기폭</span>
+    </div>
+  </div>
+
+  <!-- SPEC BARS -->
+  <div class="spec-bars">
+    <div id="tgt-spec-bar" class="spec-bar tgt"></div>
+    <div id="int-spec-bar" class="spec-bar int"></div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main-layout">
+    <canvas id="c3d"></canvas>
+
+    <!-- TARGET PANEL -->
+    <div class="side-panel" style="background:rgba(226,75,75,0.02)">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <span class="panel-title tgt" id="tgt-title">SHAHED-136</span>
+          <button class="preset-btn tgt" onclick="applyTgtPreset()">실제제원</button>
+        </div>
+        <div class="sl-row"><div class="sl-l">Speed(m/s)<span class="sl-v" id="lbl-tspd">46</span></div><input type="range" id="sl-tspd" min="30" max="200" value="46" step="1"><div class="sl-hint" id="sh-tspd">150–185 km/h</div></div>
+        <div class="sl-row"><div class="sl-l">Altitude(m)<span class="sl-v" id="lbl-talt">150</span></div><input type="range" id="sl-talt" min="60" max="10000" value="150" step="50"><div class="sl-hint" id="sh-talt">60–4,000 m</div></div>
+        <div class="sl-row"><div class="sl-l">Heading(°)<span class="sl-v" id="lbl-thead">270</span></div><input type="range" id="sl-thead" min="0" max="360" value="270" step="5"></div>
+        <div class="sl-row"><div class="sl-l" style="margin-bottom:1px">Nav mode</div>
+          <select id="sel-nav">
+            <option value="gps">GPS/GLONASS+INS</option>
+            <option value="jammed">GPS 재밍 (INS drift)</option>
+            <option value="degraded">GPS 열화 (±50m)</option>
+          </select>
+        </div>
+        <div class="sl-row"><div class="sl-l" style="margin-bottom:1px">Evasion pattern</div>
+          <select id="sel-evasion">
+            <option value="none">직선 순항</option>
+            <option value="weave">Weave (지형추적)</option>
+            <option value="dive">Terminal dive</option>
+            <option value="zigzag">Zigzag</option>
+            <option value="pop">Pop-up</option>
+            <option value="accel">가속 회피</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- INTERCEPTOR PANEL -->
+    <div class="side-panel" style="background:rgba(59,139,212,0.02)">
+      <div class="panel-inner">
+        <div class="panel-header">
+          <span class="panel-title int" id="int-title">🇺🇦 STING</span>
+          <button class="preset-btn int" onclick="applyIntPreset()">실제제원</button>
+        </div>
+
+        <!-- STING -->
+        <div id="sting-params">
+          <div class="sl-row"><div class="sl-l">접근속도(m/s)<span class="sl-v" id="lbl-ispd">42</span></div><input type="range" id="sl-ispd" min="20" max="400" value="42" step="1"><div class="sl-hint">순항 140–170 km/h</div></div>
+          <div class="sl-row"><div class="sl-l">후방진입각(°)<span class="sl-v" id="lbl-rear">15</span></div><input type="range" id="sl-rear" min="0" max="60" value="15" step="1"><div class="sl-hint">허용 후방각 범위</div></div>
+          <div class="sl-row"><div class="sl-l">Max G<span class="sl-v" id="lbl-maxt">4.0</span></div><input type="range" id="sl-maxt" min="1" max="15" value="4" step="0.5"></div>
+          <div class="sl-row"><div class="sl-l">자폭 반경(m)<span class="sl-v" id="lbl-kr">3</span></div><input type="range" id="sl-kr" min="1" max="20" value="3" step="1"><div class="sl-hint">근접 자폭 기폭점</div></div>
+          <div class="sl-row"><div class="sl-l">출발거리(m)<span class="sl-v" id="lbl-off">300</span></div><input type="range" id="sl-off" min="50" max="2000" value="300" step="50"></div>
+          <div class="sl-row"><div class="sl-l">FPV 지연(ms)<span class="sl-v" id="lbl-latency">80</span></div><input type="range" id="sl-latency" min="0" max="300" value="80" step="10"><div class="sl-hint">조종 반응 지연</div></div>
+        </div>
+
+        <!-- P1-SUN -->
+        <div id="p1sun-params" style="display:none">
+          <div class="sl-row"><div class="sl-l">순항속도(m/s)<span class="sl-v" id="lbl-ispd2">100</span></div><input type="range" id="sl-ispd2" min="50" max="130" value="100" step="2"><div class="sl-hint">최대 300–450 km/h</div></div>
+          <div class="sl-row"><div class="sl-l">EO 탐지거리(m)<span class="sl-v" id="lbl-eorange">2000</span></div><input type="range" id="sl-eorange" min="200" max="5000" value="2000" step="100"><div class="sl-hint">EO/IR 센서</div></div>
+          <div class="sl-row"><div class="sl-l">AI 신뢰도(%)<span class="sl-v" id="lbl-aiconf">90</span></div><input type="range" id="sl-aiconf" min="50" max="99" value="90" step="1"><div class="sl-hint">AI 표적 확인율</div></div>
+          <div class="sl-row"><div class="sl-l">Max G<span class="sl-v" id="lbl-maxt2">7.0</span></div><input type="range" id="sl-maxt2" min="2" max="15" value="7" step="0.5"></div>
+          <div class="sl-row"><div class="sl-l">근접폭발 반경(m)<span class="sl-v" id="lbl-kr2">5</span></div><input type="range" id="sl-kr2" min="1" max="25" value="5" step="1"></div>
+          <div class="sl-row"><div class="sl-l">차단 접근각(°)<span class="sl-v" id="lbl-att2">45</span></div><input type="range" id="sl-att2" min="0" max="90" value="45" step="5"><div class="sl-hint">전방/측면 차단각</div></div>
+          <div class="sl-row"><div class="sl-l">출발거리(m)<span class="sl-v" id="lbl-off2">1000</span></div><input type="range" id="sl-off2" min="200" max="3000" value="1000" step="100"></div>
+        </div>
+
+        <!-- CUSTOM -->
+        <div id="custom-params" style="display:none">
+          <div class="sl-row"><div class="sl-l">Speed(m/s)<span class="sl-v" id="lbl-ispd3">120</span></div><input type="range" id="sl-ispd3" min="30" max="400" value="120" step="5"></div>
+          <div class="sl-row"><div class="sl-l">Max G<span class="sl-v" id="lbl-maxt3">5.0</span></div><input type="range" id="sl-maxt3" min="1" max="15" value="5" step="0.5"></div>
+          <div class="sl-row"><div class="sl-l">PNG N<span class="sl-v" id="lbl-n3">3.0</span></div><input type="range" id="sl-n3" min="1" max="7" value="3" step="0.5"></div>
+          <div class="sl-row"><div class="sl-l">Kill R(m)<span class="sl-v" id="lbl-kr3">5</span></div><input type="range" id="sl-kr3" min="1" max="25" value="5" step="1"></div>
+          <div class="sl-row"><div class="sl-l">Offset(m)<span class="sl-v" id="lbl-off3">400</span></div><input type="range" id="sl-off3" min="50" max="2000" value="400" step="50"></div>
+          <div class="sl-row"><div class="sl-l" style="margin-bottom:1px">Guidance</div>
+            <select id="sel-law">
+              <option value="png">PNG</option>
+              <option value="pure">Pure Pursuit</option>
+              <option value="deviated">Dev-PNG</option>
+              <option value="optimal">ZEM-Optimal</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="divider">
+          <div class="sl-row"><div class="sl-l">바람(m/s)<span class="sl-v" id="lbl-wind">0</span></div><input type="range" id="sl-wind" min="0" max="25" value="0" step="1"></div>
+          <div class="sl-l" style="margin-bottom:2px">시점(View)</div>
+          <select id="sel-view">
+            <option value="iso">Isometric</option>
+            <option value="top">Top-down</option>
+            <option value="chase">Chase (Int)</option>
+            <option value="rear">Rear (Sting POV)</option>
+            <option value="side">Side view</option>
+          </select>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- METRICS -->
+  <div class="metrics">
+    <div class="mc"><div class="ml">MISS DIST</div><div class="mv" id="md-miss">—</div><div class="mu">m</div></div>
+    <div class="mc"><div class="ml">CLOSURE</div><div class="mv" id="md-clos">—</div><div class="mu">m/s</div></div>
+    <div class="mc"><div class="ml">TOF</div><div class="mv" id="md-tof">—</div><div class="mu">s</div></div>
+    <div class="mc"><div class="ml">MAX G</div><div class="mv" id="md-maxg">—</div><div class="mu">g</div></div>
+    <div class="mc"><div class="ml">교전거리</div><div class="mv" id="md-eng">—</div><div class="mu">km</div></div>
+    <div class="mc"><div class="ml">PHASE</div><div class="mv" id="md-phase">—</div><div class="mu" id="md-phase-sub">—</div></div>
+    <div class="mc"><div class="ml">Pk (MC×50)</div><div class="mv" id="md-pk">—</div><div class="mu">%</div></div>
+    <div class="mc"><div class="ml">RESULT</div><div class="mv" id="md-result">—</div><div class="mu" id="md-sub">—</div></div>
+  </div>
+
+  <!-- BUTTONS -->
+  <div class="btn-bar">
+    <button class="btn-run" onclick="runSim()">▶ RUN SIMULATION</button>
+    <button class="btn-sec" onclick="resetSim()">↺ RESET</button>
+    <button class="btn-sec" onclick="runMC()">MC × 50</button>
+    <button class="btn-sec" onclick="runCompare()">전체 비교 (4종)</button>
+  </div>
+
+  <!-- LOG -->
+  <div id="log-panel"></div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="simulator.js"></script>
+</body>
+</html>
